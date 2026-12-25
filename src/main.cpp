@@ -5,12 +5,16 @@
 int valueX = 0;
 int valueY = 0;
 
-
 float centreX;
 float centreY;
 float dx;
 float dy;
 
+const int NUM_TRIALS = 5;
+const int NUM_SAMPLES = 100;
+const int CAL_SAMPLE_DELAY = 10;
+const int SAMPLE_DELAY = 50;
+const int DZ_SAFTEY_MARGIN = 15;
 
 
 void setup() {
@@ -31,7 +35,7 @@ void setup() {
   Serial.println("Ensure joystick has been placed on a flat surface");
   delay(2500);
 
-  for(int trials = 0; trials < 3; trials++){
+  for(int trials = 0; trials < NUM_TRIALS; trials++){
     int sumX = 0;
     int sumY = 0;
     int minX = 4095;
@@ -60,10 +64,10 @@ void setup() {
     if (valueY < minY){
       minY= valueY;
     }
-    delay(10);
+    delay(CAL_SAMPLE_DELAY);
   }
-  float avgX = sumX/100.0;
-  float avgY = sumY/100.0;
+  float avgX = (float)sumX/NUM_SAMPLES;
+  float avgY = (float)sumY/NUM_SAMPLES;
 
   totalX += avgX;
   totalY += avgY;
@@ -83,11 +87,11 @@ void setup() {
       cali_minY = minY;
   }
   }
-  centreX = totalX / 3.0;
-  centreY = totalY / 3.0;
+  centreX = totalX / NUM_TRIALS;
+  centreY = totalY / NUM_TRIALS;
 
-  dx = max(cali_maxX - centreX, centreX - cali_minX) + 15;
-  dy = max(cali_maxY - centreY, centreY - cali_minY) + 15;
+  dx = max(cali_maxX - centreX, centreX - cali_minX) + DZ_SAFTEY_MARGIN;
+  dy = max(cali_maxY - centreY, centreY - cali_minY) + DZ_SAFTEY_MARGIN;
 
   Serial.print("Centre X: ");
   Serial.println(centreX);
@@ -98,7 +102,7 @@ void setup() {
   Serial.print("Deadzone X: ");
   Serial.println(dx);
 
-  Serial.print("Deadsone Y: ");
+  Serial.print("Deadzone Y: ");
   Serial.println(dy);
   delay(5000);
   Serial.println("Calibration Complete, Beginning Measurements");
@@ -106,83 +110,40 @@ void setup() {
 }
 
 
-
-
-
-
 void loop() {
 
-  int sumX = 0;
-  int sumY = 0;
-
-  int minX = 4095;
-  int maxX = 0;
-
-  int minY = 4095;
-  int maxY = 0;
-
-
-
-  for(int i=0; i < 100; i++){
     valueX = analogRead(x_pin);
     valueY = analogRead(y_pin);
 
-    sumX += valueX;
-    sumY += valueY;
+    float correctedX;
+    float correctedY;
 
-    if (valueX > maxX){
-      maxX = valueX;
+    float dispX = valueX - centreX;
+    float dispY = valueY - centreY;
+
+    if(abs(dispX) <= dx){
+      correctedX = 0;
+    }else{
+      correctedX = dispX;
     }
 
-    if (valueX < minX){
-      minX = valueX;
+    if(abs(dispY)<=dy){
+      correctedY = 0;
+    }else{
+      correctedY = dispY;
     }
 
-    if (valueY > maxY){
-      maxY = valueY;
-    }
-
-    if (valueY < minY){
-      minY= valueY;
-    }
-
-
-    Serial.print("X = ");
+    Serial.print("Raw X: ");
     Serial.print(valueX);
+    Serial.print(" || ");
+    Serial.print("Corrected X: ");
+    Serial.println(correctedX);
 
-    Serial.print(", Y = ");
+    Serial.print("Raw Y: ");
     Serial.print(valueY);
+    Serial.print(" || ");
+    Serial.print("Corrected Y: ");
+    Serial.println(correctedY);
 
-    Serial.println();
-    delay(50);
+    delay(SAMPLE_DELAY);
   }
-  float avgX = sumX/100.0;
-  float avgY = sumY/100.0;
-
-  int rangeX = maxX - minX;
-  int rangeY = maxY - minY;
-
-  Serial.print("Average X = ");
-  Serial.print(avgX);
-  Serial.print(", Average Y = ");
-  Serial.println(avgY);
-
-  Serial.print("Max X = ");
-  Serial.print(maxX);
-  Serial.print(", Min X = ");
-  Serial.println(minX);
-
-  Serial.print("Max Y = ");
-  Serial.print(maxY);
-  Serial.print(", Min Y = ");
-  Serial.println(minY);
-
-  Serial.print("X-Range: ");
-  Serial.println(rangeX);
-
-  Serial.print("Y-Range: ");
-  Serial.println(rangeY);
-
-  delay(5000);
-
-}
