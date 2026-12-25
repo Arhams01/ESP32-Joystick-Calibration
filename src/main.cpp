@@ -11,14 +11,33 @@ void setup() {
 }
 
 void loop() {
-  valueX = analogRead(x_pin);
-  valueY = analogRead(y_pin);
 
-  Serial.print("X = ");
-  Serial.print(valueX);
-  Serial.print(", Y = ");
-  Serial.print(valueY);
-  Serial.println();
-  delay(500);
+  int sumX = 0;
+  int sumY = 0;
+
+  for(int i=0; i < 100; i++){
+    valueX = analogRead(x_pin);
+    valueY = analogRead(y_pin);
+
+    sumX += valueX;
+    sumY += valueY;
+
+    Serial.print("X = ");
+    Serial.print(valueX);
+
+    Serial.print(", Y = ");
+    Serial.print(valueY);
+
+    Serial.println();
+    delay(50);
+  }
+  float avgX = sumX/100.0;
+  float avgY = sumY/100.0;
+
+  Serial.print("Average X = ");
+  Serial.print(avgX);
+  Serial.print(", Average Y = ");
+  Serial.println(avgY);
+  delay(5000);
 
 }
