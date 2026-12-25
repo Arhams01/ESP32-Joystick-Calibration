@@ -1,18 +1,24 @@
 #include <Arduino.h>
+#define x_pin 35
+#define y_pin 34
 
-// put function declarations here:
-int myFunction(int, int);
+int valueX = 0;
+int valueY = 0;
+
 
 void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+  Serial.begin(115200);
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-}
+  valueX = analogRead(x_pin);
+  valueY = analogRead(y_pin);
 
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+  Serial.print("X = ");
+  Serial.print(valueX);
+  Serial.print(", Y = ");
+  Serial.print(valueY);
+  Serial.println();
+  delay(500);
+
 }
