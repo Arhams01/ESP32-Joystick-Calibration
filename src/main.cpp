@@ -17,6 +17,30 @@ const int SAMPLE_DELAY = 50;
 const int DZ_SAFETY_MARGIN = 15;
 const int ADC_MAX = 4095;
 
+float normalize(int rawValue, float centre, float deadzone){
+  float displacement = rawValue - centre;
+  if ((ADC_MAX - centre - deadzone) <= 0 || (centre - deadzone) <= 0)
+  {
+    return 0.0f;
+  }
+  if (abs(displacement) <= deadzone)
+  {
+    return 0.0;
+  }
+  else if (displacement > 0)
+  {
+    return ((displacement - deadzone) / (ADC_MAX - centre - deadzone)) * 100;
+  }
+  else
+  {
+    return ((displacement + deadzone) / (centre - deadzone)) * 100;
+  }
+}
+
+
+
+
+
 void setup()
 {
   Serial.begin(115200);
@@ -28,7 +52,7 @@ void setup()
   int cali_minX = ADC_MAX;
 
   int cali_maxY = 0;
-  int cali_minY = 4095;
+  int cali_minY = ADC_MAX;
 
   Serial.println("Beginning Calibration");
   Serial.println("Release the joystick and leave it untouched.");
@@ -39,9 +63,9 @@ void setup()
   {
     int sumX = 0;
     int sumY = 0;
-    int minX = 4095;
+    int minX = ADC_MAX;
     int maxX = 0;
-    int minY = 4095;
+    int minY = ADC_MAX;
     int maxY = 0;
     for (int i = 0; i < NUM_SAMPLES; i++)
     {
@@ -125,43 +149,8 @@ void loop()
   valueX = analogRead(x_pin);
   valueY = analogRead(y_pin);
 
-  float normalizedX;
-  float normalizedY;
-
-  float dispX = valueX - centreX;
-  float dispY = valueY - centreY;
-
-  if ((4095 - centreX - dx) <= 0 || (4095 - centreY - dy) <= 0 || (centreX - dx) == 0 || (centreY - dy) == 0)
-  {
-    Serial.println("Calibration Error");
-    delay(1000);
-    return;
-  }
-  if (abs(dispX) <= dx)
-  {
-    normalizedX = 0;
-  }
-  else if (dispX > 0)
-  {
-    normalizedX = ((dispX - dx) / (4095 - centreX - dx)) * 100;
-  }
-  else
-  {
-    normalizedX = ((dispX + dx) / (centreX - dx)) * 100;
-  }
-
-  if (abs(dispY) <= dy)
-  {
-    normalizedY = 0;
-  }
-  else if (dispY > 0)
-  {
-    normalizedY = ((dispY - dy) / (4095 - centreY - dy)) * 100;
-  }
-  else
-  {
-    normalizedY = ((dispY + dy) / (centreY - dy)) * 100;
-  }
+  float normalizedX = normalize(valueX,centreX,dx);
+  float normalizedY = normalize(valueY,centreY,dy);
 
   Serial.print("Raw X: ");
   Serial.print(valueX);
