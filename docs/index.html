@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width = device-width, initial-scale = 1.0">
+
+    <title>ESP32 Joystick Calibration</title>
+
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+
+</head>
+
+<body>
+
+    <header>
+        <h1>ESP32 Joystick Calibration</h1>
+        <p>Real-time ESP32 Joystick monitoring, debugging and calibration tool</p>
+    </header>
+
+
+    <main>
+        <section class = "card">
+            <h2>Connection</h2>
+            <p>Connection Status: <span id="connection-status">Disconnected</span></p>
+            <button id="connect-btn">Connect ESP32</button>
+            <button id="disconnect-btn" disabled>Disconnect</button>
+            <button id="simulation-btn">Simulation Mode</button>
+        </section>
+
+        <section class="card">
+            <h2>Live Readings</h2>
+            <p>Raw X: <span id="raw-x">-</span></p>
+            <p>Raw Y: <span id="raw-y">-</span></p>
+            <p>Normalized X: <span id="normalized-x">-</span></p>
+            <p>Normalized Y: <span id="normalized-y">-</span></p>
+        </section>
+
+        <section class="card">
+            <h2>Calibration Information</h2>
+            <p>Centre X: <span id="centre-x">-</span></p>
+            <p>Centre Y: <span id="centre-y">-</span></p>
+            <p>Deadzone X: <span id="deadzone-x">-</span></p>
+            <p>Deadzone Y: <span id="deadzone-y">-</span></p>
+            <p>Calibration validity: <span id="calibration-valid">Pending</span></p>
+            <button id="export-btn" disabled>Export Calibration</button>
+        </section>
+
+        <section class="card">
+            <h2>Joystick Visualization</h2>
+            <canvas id="joystick-canvas" width="400" height="400">
+            </canvas>
+        </section>
+
+    </main>
+    <footer>
+        <p>Made by Arham Siddiqui</p>
+        <a href="https://github.com/Arhams01/ESP32-Joystick-Calibration"> GitHub Repository
+        </a>
+    </footer>
+
+</body>
+
+</html>
