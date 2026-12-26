@@ -1,0 +1,207 @@
+:root {
+    --background: #0B1120;
+    --card-background: #141E30;
+    --border: #293548;
+    --text-primary: #F1F5F9;
+    --text-secondary: #94A3B8;
+    --accent: #38BDF8;
+    --success: #22C55E;
+    --error: #F87171;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background-color: var(--background);
+    color: var(--text-primary);
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 32px;
+}
+
+h1 {
+    font-size: 32px;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+}
+
+h2 {
+    font-size: 20px;
+    color: var(--accent);
+    margin-top: 0;
+}
+
+.card {
+    background-color: var(--card-background);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+}
+
+button {
+    background-color: var(--accent);
+    color: var(--background);
+    border: none;
+    border-radius: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: filter 0.2s ease, transform 0.2s ease;
+}
+
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+button:enabled:hover {
+    filter: brightness(1.15);
+    transform: translateY(-2px);
+}
+
+button:enabled:active {
+    transform: scale(0.97);
+}
+
+#simulation-btn {
+    background-color: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+}
+
+#disconnect-btn {
+    background-color: var(--error);
+}
+
+
+p {
+    font-size: 16px;
+    color:var(--text-secondary);
+    line-height: 1.5;
+}
+
+#connection-status {
+    color: var(--error);
+}
+
+span {
+    color:var(--text-primary);
+    font-weight: bold;
+}
+
+header {
+    text-align: center;
+    margin-bottom: 32px;
+}
+
+footer {
+    text-align: center;
+    padding: 24px;
+    font-size: 14px;
+}
+
+footer p {
+    font-size: 14px;
+}
+
+footer a {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+footer a:hover {
+    text-decoration: underline;
+}
+
+.readings p,
+.calibration p {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+}
+
+main {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: 20px;
+    max-width: 1200px;
+    margin: 0 auto;
+    grid-template-areas:
+        "connection connection"
+        "visualizer readings"
+        "visualizer calibration";
+}
+
+@media (max-width: 768px) {
+    main {
+        grid-template-columns: 1fr;
+
+        grid-template-areas:
+            "connection"
+            "visualizer"
+            "readings"
+            "calibration";
+    }
+
+    body {
+        padding: 16px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+
+    h1 {
+        font-size: 26px;
+    }
+}
+
+.connection {
+    grid-area: connection;
+}
+
+.calibration {
+    grid-area: calibration;
+}
+
+.readings {
+    grid-area: readings;
+}
+
+
+.button-group {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+canvas {
+    background-color:var(--background);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: auto;
+}
+
+.visualizer {
+    grid-area: visualizer;
+    display: flex;
+    flex-direction: column;
+}
+
+.readings span,
+.calibration span {
+    font-family: Consolas, monospace;
+    font-size: 17px;
+}
+
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+}
