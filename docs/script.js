@@ -29,6 +29,8 @@ let isDragging = false;
 let activePointerId = null;
 
 let connected = false;
+let port = null;
+const BAUD_RATE = 115200;
 
 const simulatedCalibration = {
     type: "calibration",
@@ -58,63 +60,67 @@ function startSimulation() {
     canvas.classList.add("simulation-active");
 }
 
-function disconnect() {
-    connectionStatus.textContent = "Disconnected";
-    connectionStatus.style.color = "var(--error)";
-    connectBtn.disabled = false;
+async function disconnect() {
     disconnectBtn.disabled = true;
-    simulationBtn.disabled = false;
-    exportBtn.disabled = true;
-    rawX.textContent = "-";
-    rawY.textContent = "-";
-    normalizedX.textContent = "-";
-    normalizedY.textContent = "-";
-    console.log("Disconnected");
-    centreX.textContent = "-";
-    centreY.textContent = "-";
-    deadzoneX.textContent = "-";
-    deadzoneY.textContent = "-";
-    calibrationValid.textContent = "Pending";
-    calibrationValid.style.color = "var(--text-primary)";
-    updateJoystickPosition(0, 0);
-    simulationActive = false;
-    isDragging = false;
-    activePointerId = null;
-    canvas.classList.remove("simulation-active");
-    connected = false;
-}
-
-function simulateConnection() {
-    return new Promise((resolve, reject) => {
-        setTimeout(() => {
-            const success = true;
-
-            if (success) {
-                resolve("Connected(Test)");
-            } else {
-                reject(new Error("Connection Failed"));
-            }
-        }, 3000);
-
-    });
+    try {
+        if (port !== null) {
+            await port.close();
+            port = null;
+        }
+        connectionStatus.textContent = "Disconnected";
+        connectionStatus.style.color = "var(--error)";
+        connectBtn.disabled = false;
+        disconnectBtn.disabled = true;
+        simulationBtn.disabled = false;
+        exportBtn.disabled = true;
+        rawX.textContent = "-";
+        rawY.textContent = "-";
+        normalizedX.textContent = "-";
+        normalizedY.textContent = "-";
+        console.log("Disconnected");
+        centreX.textContent = "-";
+        centreY.textContent = "-";
+        deadzoneX.textContent = "-";
+        deadzoneY.textContent = "-";
+        calibrationValid.textContent = "Pending";
+        calibrationValid.style.color = "var(--text-primary)";
+        updateJoystickPosition(0, 0);
+        simulationActive = false;
+        isDragging = false;
+        activePointerId = null;
+        canvas.classList.remove("simulation-active");
+        connected = false;
+    } catch(error){
+        connectionStatus.textContent = "Disconnection Failed";
+        connectionStatus.style.color = "var(--error)";
+        console.error(error.message);
+        disconnectBtn.disabled = false;
+    }
 }
 
 async function connecting() {
     try {
+        if (!("serial" in navigator)) {
+            throw new Error("Web Serial is not supported.");
+        }
         console.log("Connecting...");
         connectionStatus.style.color = "var(--accent)";
         connectionStatus.textContent = "Connecting...";
         connectBtn.disabled = true;
         simulationBtn.disabled = true;
         disconnectBtn.disabled = true;
-        const result = await simulateConnection();
+        port = await navigator.serial.requestPort();
+        await port.open({
+            baudRate: BAUD_RATE
+        });
         connected = true;
         connectionStatus.style.color = "var(--success)";
-        connectionStatus.textContent = result;
+        connectionStatus.textContent = "Connected";
         disconnectBtn.disabled = false;
-        console.log(result);
+        console.log("Connected");
     } catch (error) {
         connected = false;
+        port = null;
         connectionStatus.style.color = "var(--error)";
         connectionStatus.textContent = error.message;
         simulationBtn.disabled = false;
