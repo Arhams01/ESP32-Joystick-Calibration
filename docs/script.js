@@ -31,6 +31,10 @@ let activePointerId = null;
 let connected = false;
 let port = null;
 const BAUD_RATE = 115200;
+let reader = null;
+let readPromise = null;
+
+let isDisconnecting = false;
 
 const simulatedCalibration = {
     type: "calibration",
@@ -60,43 +64,104 @@ function startSimulation() {
     canvas.classList.add("simulation-active");
 }
 
-async function disconnect() {
+async function disconnect(unexpected = false) {
+
+    if (isDisconnecting) {
+        return;
+    }
+
+    isDisconnecting = true;
     disconnectBtn.disabled = true;
+    connected = false;
+
     try {
-        if (port !== null) {
-            await port.close();
-            port = null;
+        if (reader !== null) {
+            try {
+                await reader.cancel();
+            } catch (error) {
+                console.warn("Reader Cancellation:", error.message);
+            }
         }
-        connectionStatus.textContent = "Disconnected";
-        connectionStatus.style.color = "var(--error)";
-        connectBtn.disabled = false;
-        disconnectBtn.disabled = true;
-        simulationBtn.disabled = false;
-        exportBtn.disabled = true;
-        rawX.textContent = "-";
-        rawY.textContent = "-";
-        normalizedX.textContent = "-";
-        normalizedY.textContent = "-";
-        console.log("Disconnected");
-        centreX.textContent = "-";
-        centreY.textContent = "-";
-        deadzoneX.textContent = "-";
-        deadzoneY.textContent = "-";
-        calibrationValid.textContent = "Pending";
-        calibrationValid.style.color = "var(--text-primary)";
-        updateJoystickPosition(0, 0);
-        simulationActive = false;
-        isDragging = false;
-        activePointerId = null;
-        canvas.classList.remove("simulation-active");
-        connected = false;
-    } catch(error){
-        connectionStatus.textContent = "Disconnection Failed";
+
+        if (readPromise !== null) {
+            try {
+                await readPromise;
+            } catch (error) {
+                console.warn("readPromise Error:", error.message);
+            }
+        }
+        if (port !== null) {
+            try {
+                await port.close();
+                port = null;
+            } catch (error) {
+                console.warn("Port Closure Error:", error.message);
+            }
+        }
+    } catch (error) {
         connectionStatus.style.color = "var(--error)";
         console.error(error.message);
         disconnectBtn.disabled = false;
+    } finally {
+        if (unexpected) {
+            port = null;
+        }
+
+        reader = null;
+        readPromise = null;
+
+        resetDashboard(unexpected ? "Connection Lost" : "Disconnected");
+
+        if (port !== null) {
+            connectionStatus.textContent = "Disconnection Failed";
+            connectBtn.disabled = true;
+            simulationBtn.disabled = true;
+            disconnectBtn.disabled = false;
+        }
+        isDisconnecting = false;
     }
 }
+
+function resetDashboard(status = "Disconnected") {
+    connectBtn.disabled = false;
+    disconnectBtn.disabled = true;
+    simulationBtn.disabled = false;
+    exportBtn.disabled = true;
+
+    rawX.textContent = "-";
+    rawY.textContent = "-";
+    normalizedX.textContent = "-";
+    normalizedY.textContent = "-";
+
+    centreX.textContent = "-";
+    centreY.textContent = "-";
+    deadzoneX.textContent = "-";
+    deadzoneY.textContent = "-";
+    calibrationValid.textContent = "Pending";
+    calibrationValid.style.color = "var(--text-primary)";
+    connectionStatus.textContent = status;
+    connectionStatus.style.color = "var(--error)";
+
+    updateJoystickPosition(0, 0);
+
+    simulationActive = false;
+    isDragging = false;
+    activePointerId = null;
+    canvas.classList.remove("simulation-active");
+    connected = false;
+}
+
+async function handleDisconnect(event) {
+    if (event.target !== port) {
+        return;
+    }
+
+    console.log("ESP32 Physically Disconnected");
+
+    await disconnect(true);
+}
+
+
 
 async function connecting() {
     try {
@@ -114,6 +179,7 @@ async function connecting() {
             baudRate: BAUD_RATE
         });
         connected = true;
+        readPromise = readSerial();
         connectionStatus.style.color = "var(--success)";
         connectionStatus.textContent = "Connected";
         disconnectBtn.disabled = false;
@@ -131,6 +197,39 @@ async function connecting() {
     }
 }
 
+async function readSerial() {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    reader = port.readable.getReader();
+
+    try {
+
+        while (connected) {
+            const { value, done } = await reader.read();
+            if (done) {
+                break;
+            }
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+
+            for (const line of lines) {
+                const message = line.trim();
+                if (message !== "") {
+                    processMessage(message);
+                }
+            }
+        }
+    } catch (error) {
+        if (connected && !isDisconnecting) {
+            console.error("Serial reading error:", error.message);
+        }
+    } finally {
+        reader.releaseLock();
+        reader = null;
+        console.log("Reader Released")
+    }
+}
 
 function updateReadings(data) {
     rawX.textContent = data.rawX;
@@ -156,6 +255,13 @@ function updateCalibration(data) {
 }
 
 function processMessage(message) {
+    message = message.trim();
+
+    if (!message.startsWith("{")) {
+        console.debug("Non-JSON serial Data:", message);
+        return;
+    }
+
     let data;
     try {
         data = JSON.parse(message);
@@ -209,6 +315,7 @@ function processMessage(message) {
             console.warn("Unknown Message Type: ", data.type);
     }
 }
+
 function drawGrid() {
     for (let x = 0; x <= canvas.width; x += GRID_SPACING) {
         ctx.beginPath();
@@ -347,7 +454,7 @@ function sendSimulatedReadings(normX, normY) {
 }
 
 simulationBtn.addEventListener("click", startSimulation);
-disconnectBtn.addEventListener("click", disconnect);
+disconnectBtn.addEventListener("click", () => disconnect());
 connectBtn.addEventListener("click", connecting);
 canvas.addEventListener("pointerdown", startDrag);
 canvas.addEventListener("pointermove", moveDrag);
@@ -355,3 +462,6 @@ canvas.addEventListener("pointerup", endDrag);
 canvas.addEventListener("pointercancel", endDrag);
 canvas.addEventListener("lostpointercapture", endDrag);
 renderJoystick(canvasCentreX, canvasCentreY);
+if ("serial" in navigator) {
+    navigator.serial.addEventListener("disconnect", handleDisconnect);
+}
