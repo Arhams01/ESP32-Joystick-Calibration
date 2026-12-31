@@ -21,15 +21,19 @@ const canvasCentreX = canvas.width / 2;
 const canvasCentreY = canvas.height / 2;
 const GRID_SPACING = 40;
 const JOYSTICK_RADIUS = 8;
-
 const SCALE_X = (canvasCentreX - JOYSTICK_RADIUS) / 100;
 const SCALE_Y = (canvasCentreY - JOYSTICK_RADIUS) / 100;
 
+let simulationActive = false;
+let isDragging = false;
+let activePointerId = null;
+
+
 const simulatedData = {
     type: "joystick",
-    rawX: 3000,
+    rawX: 1891,
     rawY: 1894,
-    normalizedX: 49.05,
+    normalizedX: 0,
     normalizedY: 0
 };
 
@@ -49,6 +53,7 @@ function inRange(value, min, max) {
 }
 
 function startSimulation() {
+    simulationActive = true;
     connectionStatus.textContent = "Simulation Mode";
     connectionStatus.style.color = "var(--accent)";
     connectBtn.disabled = true;
@@ -57,6 +62,7 @@ function startSimulation() {
     processMessage(JSON.stringify(simulatedCalibration));
     processMessage(JSON.stringify(simulatedData));
     console.log("Simulation Started");
+    canvas.classList.add("simulation-active");
 }
 
 function disconnect() {
@@ -77,7 +83,11 @@ function disconnect() {
     deadzoneY.textContent = "-";
     calibrationValid.textContent = "Pending";
     calibrationValid.style.color = "var(--text-primary)";
-    updateJoystickPosition(0,0);
+    updateJoystickPosition(0, 0);
+    simulationActive = false;
+    isDragging = false;
+    activePointerId = null;
+    canvas.classList.remove("simulation-active");
 }
 
 
@@ -158,7 +168,6 @@ function processMessage(message) {
             console.warn("Unknown Message Type: ", data.type);
     }
 }
-
 function drawGrid() {
     for (let x = 0; x <= canvas.width; x += GRID_SPACING) {
         ctx.beginPath();
@@ -179,18 +188,18 @@ function drawGrid() {
     }
 }
 
-function drawAxis(){
+function drawAxis() {
     ctx.beginPath();
-    ctx.moveTo(canvasCentreX,0);
-    ctx.lineTo(canvasCentreX,canvas.height);
-    ctx.moveTo(0,canvasCentreY);
-    ctx.lineTo(canvas.width,canvasCentreY);
+    ctx.moveTo(canvasCentreX, 0);
+    ctx.lineTo(canvasCentreX, canvas.height);
+    ctx.moveTo(0, canvasCentreY);
+    ctx.lineTo(canvas.width, canvasCentreY);
     ctx.strokeStyle = "#94A3B8";
     ctx.lineWidth = 2;
     ctx.stroke();
 }
 
-function drawJoystick(x,y){
+function drawJoystick(x, y) {
     ctx.beginPath();
     ctx.arc(
         x,
@@ -203,11 +212,11 @@ function drawJoystick(x,y){
     ctx.fill();
 }
 
-function drawVector(x,y){
+function drawVector(x, y) {
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(canvasCentreX,canvasCentreY);
-    ctx.lineTo(x,y);
+    ctx.moveTo(canvasCentreX, canvasCentreY);
+    ctx.lineTo(x, y);
     ctx.strokeStyle = "#38BDF8";
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.6;
@@ -215,20 +224,73 @@ function drawVector(x,y){
     ctx.restore();
 }
 
-function renderJoystick(x,y){
-    ctx.clearRect(0,0,canvas.width,canvas.height);
+function renderJoystick(x, y) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     drawGrid();
     drawAxis();
-    drawVector(x,y);
-    drawJoystick(x,y);
+    drawVector(x, y);
+    drawJoystick(x, y);
 }
 
-function updateJoystickPosition(normX,normY){
-    const canvasX = canvasCentreX + SCALE_X*normX;
-    const canvasY = canvasCentreY + SCALE_Y*normY;
-    renderJoystick(canvasX,canvasY);
+function updateJoystickPosition(normX, normY) {
+    const canvasX = canvasCentreX + SCALE_X * normX;
+    const canvasY = canvasCentreY + SCALE_Y * normY;
+    renderJoystick(canvasX, canvasY);
+}
+
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(value, max));
+}
+
+function handlePointer(event) {
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = (event.clientX - rect.left - canvas.clientLeft) * (canvas.width / canvas.clientWidth);
+    const mouseY = (event.clientY - rect.top - canvas.clientTop) * (canvas.height / canvas.clientHeight);
+
+    const normX = clamp(((mouseX - canvasCentreX) / SCALE_X), -100, 100);
+    const normY = clamp(((mouseY - canvasCentreY) / SCALE_Y), -100, 100);
+
+    updateJoystickPosition(normX, normY);
+    normalizedX.textContent = normX.toFixed(2);
+    normalizedY.textContent = normY.toFixed(2);
+}
+
+function startDrag(event) {
+    if (!simulationActive || isDragging || event.button !== 0) {
+        return;
+    }
+    rawX.textContent = "-";
+    rawY.textContent = "-";
+    isDragging = true;
+    activePointerId = event.pointerId;
+    canvas.setPointerCapture(activePointerId);
+    handlePointer(event);
+}
+
+function moveDrag(event) {
+    if (!simulationActive || !isDragging || activePointerId !== event.pointerId) {
+        return;
+    }
+    handlePointer(event);
+}
+
+function endDrag(event){
+    if (!isDragging || event.pointerId !== activePointerId) {
+        return;
+    }
+    isDragging = false;
+    activePointerId = null;
+    updateJoystickPosition(0,0);
+    normalizedX.textContent = "0.00";
+    normalizedY.textContent = "0.00";
 }
 
 simulationBtn.addEventListener("click", startSimulation);
 disconnectBtn.addEventListener("click", disconnect);
+canvas.addEventListener("pointerdown", startDrag);
+canvas.addEventListener("pointermove", moveDrag);
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("lostpointercapture", endDrag);
 renderJoystick(canvasCentreX, canvasCentreY);

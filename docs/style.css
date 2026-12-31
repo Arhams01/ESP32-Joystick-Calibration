@@ -187,6 +187,7 @@ canvas {
     height: auto;
     display: block;
     margin: auto;
+    touch-action: none;
 }
 
 .visualizer {
@@ -204,4 +205,13 @@ canvas {
 button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 4px;
+}
+
+canvas.simulation-active {
+    cursor: grab;
+    touch-action: none;
+}
+
+canvas.simulation-active:active {
+    cursor: grabbing;
 }
