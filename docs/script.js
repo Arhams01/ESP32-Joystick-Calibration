@@ -28,6 +28,8 @@ let simulationActive = false;
 let isDragging = false;
 let activePointerId = null;
 
+let connected = false;
+
 const simulatedCalibration = {
     type: "calibration",
     centreX: 1891.33,
@@ -79,6 +81,48 @@ function disconnect() {
     isDragging = false;
     activePointerId = null;
     canvas.classList.remove("simulation-active");
+    connected = false;
+}
+
+function simulateConnection() {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            const success = true;
+
+            if (success) {
+                resolve("Connected(Test)");
+            } else {
+                reject(new Error("Connection Failed"));
+            }
+        }, 3000);
+
+    });
+}
+
+async function connecting() {
+    try {
+        console.log("Connecting...");
+        connectionStatus.style.color = "var(--accent)";
+        connectionStatus.textContent = "Connecting...";
+        connectBtn.disabled = true;
+        simulationBtn.disabled = true;
+        disconnectBtn.disabled = true;
+        const result = await simulateConnection();
+        connected = true;
+        connectionStatus.style.color = "var(--success)";
+        connectionStatus.textContent = result;
+        disconnectBtn.disabled = false;
+        console.log(result);
+    } catch (error) {
+        connected = false;
+        connectionStatus.style.color = "var(--error)";
+        connectionStatus.textContent = error.message;
+        simulationBtn.disabled = false;
+        connectBtn.disabled = false;
+        console.error(error.message);
+    } finally {
+        console.log("Connection Attempt Complete");
+    }
 }
 
 
@@ -288,7 +332,7 @@ function sendSimulatedReadings(normX, normY) {
     const simulatedRawY = (denormalize(normY, simulatedCalibration.centreY, simulatedCalibration.dy));
     const data = {
         type: "joystick",
-        rawX:simulatedRawX,
+        rawX: simulatedRawX,
         rawY: simulatedRawY,
         normalizedX: normX,
         normalizedY: normY
@@ -296,10 +340,9 @@ function sendSimulatedReadings(normX, normY) {
     processMessage(JSON.stringify(data));
 }
 
-
-
 simulationBtn.addEventListener("click", startSimulation);
 disconnectBtn.addEventListener("click", disconnect);
+connectBtn.addEventListener("click", connecting);
 canvas.addEventListener("pointerdown", startDrag);
 canvas.addEventListener("pointermove", moveDrag);
 canvas.addEventListener("pointerup", endDrag);
