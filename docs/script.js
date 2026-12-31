@@ -28,15 +28,6 @@ let simulationActive = false;
 let isDragging = false;
 let activePointerId = null;
 
-
-const simulatedData = {
-    type: "joystick",
-    rawX: 1891,
-    rawY: 1894,
-    normalizedX: 0,
-    normalizedY: 0
-};
-
 const simulatedCalibration = {
     type: "calibration",
     centreX: 1891.33,
@@ -60,7 +51,7 @@ function startSimulation() {
     simulationBtn.disabled = true;
     disconnectBtn.disabled = false;
     processMessage(JSON.stringify(simulatedCalibration));
-    processMessage(JSON.stringify(simulatedData));
+    sendSimulatedReadings(0, 0);
     console.log("Simulation Started");
     canvas.classList.add("simulation-active");
 }
@@ -251,17 +242,13 @@ function handlePointer(event) {
     const normX = clamp(((mouseX - canvasCentreX) / SCALE_X), -100, 100);
     const normY = clamp(((mouseY - canvasCentreY) / SCALE_Y), -100, 100);
 
-    updateJoystickPosition(normX, normY);
-    normalizedX.textContent = normX.toFixed(2);
-    normalizedY.textContent = normY.toFixed(2);
+    sendSimulatedReadings(normX, normY);
 }
 
 function startDrag(event) {
     if (!simulationActive || isDragging || event.button !== 0) {
         return;
     }
-    rawX.textContent = "-";
-    rawY.textContent = "-";
     isDragging = true;
     activePointerId = event.pointerId;
     canvas.setPointerCapture(activePointerId);
@@ -275,16 +262,41 @@ function moveDrag(event) {
     handlePointer(event);
 }
 
-function endDrag(event){
+function endDrag(event) {
     if (!isDragging || event.pointerId !== activePointerId) {
         return;
     }
     isDragging = false;
     activePointerId = null;
-    updateJoystickPosition(0,0);
-    normalizedX.textContent = "0.00";
-    normalizedY.textContent = "0.00";
+    sendSimulatedReadings(0, 0);
 }
+
+function denormalize(norm, centre, deadzone) {
+    let rawValue;
+    if (norm > 0) {
+        rawValue = (norm * (4095 - centre - deadzone)) / 100 + centre + deadzone;
+    } else if (norm < 0) {
+        rawValue = (norm * (centre - deadzone)) / 100 + centre - deadzone;
+    } else {
+        rawValue = centre;
+    }
+    return clamp(Math.round(rawValue), 0, 4095);
+}
+
+function sendSimulatedReadings(normX, normY) {
+    const simulatedRawX = (denormalize(normX, simulatedCalibration.centreX, simulatedCalibration.dx));
+    const simulatedRawY = (denormalize(normY, simulatedCalibration.centreY, simulatedCalibration.dy));
+    const data = {
+        type: "joystick",
+        rawX:simulatedRawX,
+        rawY: simulatedRawY,
+        normalizedX: normX,
+        normalizedY: normY
+    };
+    processMessage(JSON.stringify(data));
+}
+
+
 
 simulationBtn.addEventListener("click", startSimulation);
 disconnectBtn.addEventListener("click", disconnect);
