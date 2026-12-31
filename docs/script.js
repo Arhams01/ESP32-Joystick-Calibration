@@ -1,3 +1,4 @@
+"use strict";
 const connectBtn = document.getElementById("connect-btn");
 const disconnectBtn = document.getElementById("disconnect-btn");
 const simulationBtn = document.getElementById("simulation-btn");
@@ -14,6 +15,15 @@ const deadzoneY = document.getElementById("deadzone-y");
 const calibrationValid = document.getElementById("calibration-valid");
 const exportBtn = document.getElementById("export-btn");
 
+const canvas = document.getElementById("joystick-canvas");
+const ctx = canvas.getContext("2d");
+const canvasCentreX = canvas.width / 2;
+const canvasCentreY = canvas.height / 2;
+const GRID_SPACING = 40;
+const JOYSTICK_RADIUS = 8;
+
+const SCALE_X = (canvasCentreX - JOYSTICK_RADIUS) / 100;
+const SCALE_Y = (canvasCentreY - JOYSTICK_RADIUS) / 100;
 
 const simulatedData = {
     type: "joystick",
@@ -32,7 +42,7 @@ const simulatedCalibration = {
     valid: true
 };
 
-function inRange(value, max, min) {
+function inRange(value, min, max) {
     return Number.isFinite(value) &&
         value >= min &&
         value <= max;
@@ -67,6 +77,7 @@ function disconnect() {
     deadzoneY.textContent = "-";
     calibrationValid.textContent = "Pending";
     calibrationValid.style.color = "var(--text-primary)";
+    updateJoystickPosition(0,0);
 }
 
 
@@ -75,6 +86,7 @@ function updateReadings(data) {
     rawY.textContent = data.rawY;
     normalizedX.textContent = data.normalizedX.toFixed(2);
     normalizedY.textContent = data.normalizedY.toFixed(2);
+    updateJoystickPosition(data.normalizedX, data.normalizedY);
 }
 
 function updateCalibration(data) {
@@ -110,11 +122,11 @@ function processMessage(message) {
 
         case "joystick":
             if (
-                inRange(data.rawX,4095,0)&&
-                inRange(data.rawY,4095,0)&&
-                inRange(data.normalizedX,100,-100)&&
-                inRange(data.normalizedY,100,-100)
-                ) {
+                inRange(data.rawX, 0, 4095) &&
+                inRange(data.rawY, 0, 4095) &&
+                inRange(data.normalizedX, -100, 100) &&
+                inRange(data.normalizedY, -100, 100)
+            ) {
                 updateReadings(data);
             } else {
                 console.warn("Invalid joystick data");
@@ -147,5 +159,76 @@ function processMessage(message) {
     }
 }
 
+function drawGrid() {
+    for (let x = 0; x <= canvas.width; x += GRID_SPACING) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.strokeStyle = "#293548";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+
+    for (let y = 0; y <= canvas.height; y += GRID_SPACING) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.strokeStyle = "#293548";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+}
+
+function drawAxis(){
+    ctx.beginPath();
+    ctx.moveTo(canvasCentreX,0);
+    ctx.lineTo(canvasCentreX,canvas.height);
+    ctx.moveTo(0,canvasCentreY);
+    ctx.lineTo(canvas.width,canvasCentreY);
+    ctx.strokeStyle = "#94A3B8";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+}
+
+function drawJoystick(x,y){
+    ctx.beginPath();
+    ctx.arc(
+        x,
+        y,
+        JOYSTICK_RADIUS,
+        0,
+        2 * Math.PI
+    );
+    ctx.fillStyle = "#38BDF8";
+    ctx.fill();
+}
+
+function drawVector(x,y){
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(canvasCentreX,canvasCentreY);
+    ctx.lineTo(x,y);
+    ctx.strokeStyle = "#38BDF8";
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.6;
+    ctx.stroke();
+    ctx.restore();
+}
+
+function renderJoystick(x,y){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawGrid();
+    drawAxis();
+    drawVector(x,y);
+    drawJoystick(x,y);
+}
+
+function updateJoystickPosition(normX,normY){
+    const canvasX = canvasCentreX + SCALE_X*normX;
+    const canvasY = canvasCentreY + SCALE_Y*normY;
+    renderJoystick(canvasX,canvasY);
+}
+
 simulationBtn.addEventListener("click", startSimulation);
 disconnectBtn.addEventListener("click", disconnect);
+renderJoystick(canvasCentreX, canvasCentreY);
